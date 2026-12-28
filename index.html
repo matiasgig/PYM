@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor de desvíos PyM</title>
+<meta name="claude:search" content="Monitor de piezas de pesar y medir sin medir. Cruza un export de TMS con el listado de piezas pendientes y muestra desvíos por doca, usuario y pieza, según si entraron a un HU y las horas desde el ingreso.">
+<style>
+:root{color-scheme:light;--bg:#ededed;--card:#fff;--ink:#333;--mut:#666;--line:#e6e6e6;--crit:#f23d4f;--warn:#ff7733;--wait:#bfbfbf;--acc:#3483fa}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:0 0 10px}p{margin:4px 0;color:var(--mut)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:500}
+.ctl{display:flex;flex-wrap:wrap;gap:14px;align-items:end}label{display:block;color:var(--mut);font-size:12px}
+input,button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}button{cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:30px}.kpi span{color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.HU{background:var(--crit)}.VEN{background:var(--warn)}.PL{background:var(--wait)}.NT{background:var(--acc)}
+.row{display:grid;grid-template-columns:70px 1fr 210px;gap:10px;align-items:center;margin:7px 0}
+.bar{display:flex;gap:2px;height:16px}.bar i{border-radius:3px}
+#err{color:var(--crit)}
+@media(max-width:600px){.row{grid-template-columns:60px 1fr}.row small{grid-column:2}}
+header{background:#ffe600;padding:14px 16px 34px;box-shadow:0 1px 0 rgba(0,0,0,.1)}.top,nav{max-width:1040px;margin:auto}.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.logo{width:48px;height:48px;flex:none}
+.name{flex:1;min-width:200px}.name h1{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.01em}.name span{color:#555}
+#src{background:#fff;border-radius:20px;padding:6px 14px;margin:0;color:#333;font-size:14px}
+nav{display:flex;gap:4px 24px;flex-wrap:wrap;margin-top:12px;border-top:1px solid rgba(0,0,0,.12);padding-top:8px}nav a{color:#333;text-decoration:none;font-weight:600;font-size:15px;padding:4px 0;border-bottom:2px solid transparent}nav a:hover{border-color:#3483fa}
+main{padding-top:0;margin-top:-26px}
+section,.kpi{border:0;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.kpi{border-top:4px solid var(--acc)}.kpi:has(.HU){border-color:var(--crit)}.kpi:has(.VEN){border-color:var(--warn)}.kpi:has(.PL){border-color:var(--wait)}
+main>section:first-child{margin-top:0}
+h2{font-weight:600}input,select{border-color:#ccc;border-radius:6px}input:focus{outline:2px solid var(--acc)}
+button,input::file-selector-button{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}button:hover,input::file-selector-button:hover{background:#2968c8}
+tr:hover td{background:#f5f9ff}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0;padding:0;list-style:none}.steps b{display:block}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.filters button{background:#fff;color:var(--acc);border:2px solid var(--acc);font-size:16px;padding:10px 16px}.filters button[aria-pressed=true]{background:var(--acc);color:#fff}
+#q{width:100%;box-sizing:border-box;font-size:20px;padding:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.pz{background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12);border-left:8px solid var(--wait);padding:14px 16px}
+.pz.cHU{border-color:var(--crit)}.pz.cVEN{border-color:var(--warn)}.pz.cNT{border-color:var(--acc)}
+.pz .id{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.where{background:#fff8b8;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:17px}.where b{font-size:20px;display:block;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0 0 10px}dt{color:var(--mut)}dd{margin:0}
+.found{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);cursor:pointer}.found input{width:22px;height:22px}
+.pz.ok{opacity:.55;border-color:#00a650}
+summary{cursor:pointer;font-size:18px;font-weight:600;padding:16px 0 4px}
+.band{margin:-14px -16px 10px;padding:8px 16px;font-weight:700;font-size:20px;border-radius:0 6px 0 0}
+.where{border:3px solid}.where b.big{font-size:30px;line-height:1.15}.where hr{border:0;border-top:1px solid #bbb;margin:8px 0}
+.olas button[aria-pressed]{border:3px solid;font-weight:700}.olas button[data-o=""]{background:#fff;color:#333;border-color:#ccc}.olas button[data-o=""][aria-pressed=true]{border-color:#000}
+.olas button[aria-pressed=true]{box-shadow:0 0 0 2px #000}.olas button:hover{filter:brightness(.92)}
+.dest{display:flex;gap:14px;align-items:center;border-radius:6px;padding:14px;margin-top:10px}.dest b{display:block;font-size:30px;line-height:1.15;overflow-wrap:anywhere}
+.extra{margin:8px 0 12px;font-size:16px}.extra b{display:block;font-size:19px;overflow-wrap:anywhere}
+</style></head><body><header><div class="top">
+<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#333"/><path d="M24 11v24M14 37h20M12 16h24M12 16l-5 11h10zM36 16l-5 11h10z" stroke="#ffe600" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>
+<div class="name"><h1>Control de Pesar y Medir</h1><span>Trazabilidad y búsqueda de piezas</span></div>
+<p id="src"></p></div>
+<nav aria-label="Secciones"><a href="#cargar">Cargar archivos</a><a href="#buscar">Buscar piezas</a><a href="#analisis" id="goan">Análisis</a></nav></header>
+<main>
+<section id="cargar"><div class="ctl">
+<div><label for="ftms">Archivo TMS (.csv)</label><input type="file" id="ftms" accept=".csv"></div>
+<div><label for="fpym">Piezas sin medir (.csv)</label><input type="file" id="fpym" accept=".csv"></div>
+<div><label for="corte">Hora de corte</label><input type="datetime-local" id="corte"></div>
+<div><button id="now" type="button">Usar la hora actual</button></div>
+<div><label for="rule">Es volumen si pesa +20 kg o</label><select id="rule"><option value="all">las 3 medidas pasan 50 cm</option><option value="any">alguna medida pasa 50 cm</option></select></div>
+<div><label for="lim">Límite (horas)</label><input type="number" id="lim" value="3" min="0" step="0.5" style="width:70px"></div>
+</div><p>Los archivos se leen en tu navegador y no se guardan ni se suben.</p><p id="err" aria-live="polite"></p></section>
+<section><h2>Cómo encontrar una pieza</h2><ol class="steps">
+<li><b>1. Elegí una tarjeta</b>Las más urgentes están primero.</li>
+<li><b>2. Andá a la posición</b>El recuadro de color dice en qué posición de armado está. El color es la ola.</li>
+<li><b>3. Llevala a pesar y medir</b>Después marcá "Ya la encontré".</li></ol></section>
+<div class="kpis" id="kpis"></div>
+<h2 id="buscar" style="margin:22px 0 6px;font-size:22px">Piezas para buscar</h2>
+<input id="q" type="search" aria-label="Buscar pieza" placeholder="Escribí o escaneá el número de la pieza">
+<div class="filters" id="filters"></div>
+<div class="filters olas" id="olas"></div>
+<p id="count" aria-live="polite"></p>
+<div class="cards" id="cards"></div>
+<details id="analisis"><summary>Análisis para el responsable (docas, usuarios, camiones)</summary>
+<section><h2>Por doca de descarga</h2><p id="leg"></p><div id="docks"></div></section>
+<section><h2>Quién recibió las piezas</h2><p>Ordenado por desvíos (en HU + vencidas). El % es sobre todo lo que bipeó cada usuario.</p><table id="users"></table></section>
+<section><h2>Quién las puso en un HU sin separarlas</h2><table id="hus"></table></section>
+<section><h2>Por camión</h2><table id="trucks"></table></section>
+<section><h2>Todas las piezas en una tabla</h2><div class="ctl"><button id="copy">Copiar tabla</button></div><table id="det"></table></section>
+</details>
+<p>Criterios: una pieza sin medir con Outbound ID se toma como ingresada a un HU y no separada, aunque no hayan pasado las horas límite. Sin HU, pasa a "atrasada" cuando supera el límite desde el ingreso. Los archivos no registran si el handheld mostró la alerta, así que un desvío no prueba por sí solo un error del usuario.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+let M={"label": "Sin datos: cargá los dos archivos", "total": 0, "cut": "", "pieces": [], "users": {}, "docks": {}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAMES={HU:'Está en un HU',VEN:'Suelta y atrasada',PL:'Suelta, todavía a tiempo',NT:'No está en el TMS'};
+const OLAS=[['ROJO','#d32f2f','OCS060 OCS061 SSR1 SRF1 SCO2 SCO1 SER1 SBH1 SVI1 SGU1 SSR1_X OCS070 SBH1_X SVI1_X SCZ1 STD1 STQ1 SCS3 SCK1'],['ROSA','#e0457b','OCS062 SMQ1 OCS064 OCS066 SRU2 SRU1 SLA1 SCF4 SBU5 SBU1 SJN1 SPG1 SPN1'],['AMARILLO','#f5b400','HOP300 OCS067 SBU6 SRV1 SST1 SRO1 SJU1 SSF1 SSF1_X STW1 SRO2 SBU2 SCF2 AND011 SBU3_1 SBC1 SCF3 SBU4 SRG1 SRO2_X SDE1 SBU3_2 STU1 STU1_X SUS1 AND010'],['AZUL','#1976d2','COR125 SRE1 OCS052 SPS1 PCK350_ SRE1_X AND040 SNQ1 AND025 AND027 AND028 AND029 AND030 AND031 AND032 AND033 AND034 SNQ2 SLB1 SLR1 SCO1_X COR140 PCK390_ SNQ3 SMC1'],['VERDE','#2e7d32','SME1 SSJ1 SLU1 SME1_X FBA1_R SUS1_C FBA4_R SBU9 SBU10 SBU11 FBA3_R'],['MELI AIR','#37474f','SNQ1_A SNQ2_A STW1_A SRV1_A SNQ3_A'],['SIN OLA','#8a94a3','']];
+const OM={};OLAS.forEach(o=>o[2].split(' ').forEach(z=>OM[z]=o[0]));const ola=z=>OM[z.toUpperCase()]||'SIN OLA';
+const olaC=n=>OLAS.find(o=>o[0]===n)[1],fg=n=>n==='AMARILLO'?'#17212f':'#fff';
+const isVol=p=>{const m=String(p.dim||'').split('×').map(Number),f=x=>x>50;return +p.w>20000||(m.length===3&&($('rule').value==='any'?m.some(f):m.every(f)))};
+let O='';
+let F='ALL',found={};try{found=JSON.parse(localStorage.getItem('pymFound'))||{}}catch{}
+const peso=w=>!+w?'Sin dato':+w<1000?w+' g':(w/1000).toLocaleString('es-AR',{maximumFractionDigits:1})+' kg';
+const lugarTxt=p=>p.pos?p.pos:'Sin posición';
+function where(p){
+ if(p.s==='NT')return'<div class="extra">Revisá el número: no aparece en el TMS.</div>';
+ const box=(t,v)=>'<div class="dest" style="background:'+olaC(p.ola)+';color:'+fg(p.ola)+'"><div>'+t+'<b>'+v+'</b></div></div>';
+ if(p.pos)return box('La pieza se encuentra en la posición',esc(p.pos))+'<div class="extra">Buscala en esa posición de armado.'+(p.hu?' HU <b>'+esc(p.hu)+'</b>':'')+'</div>';
+ if(p.s==='HU')return box('La pieza figura en el HU',esc(p.hu))+'<div class="extra">El TMS no muestra posición de armado.</div>';
+ return box('Todavía sin posición de armado','Doca '+esc(p.dock))+'<div class="extra">No figura en ningún HU. Buscala en el sector de descarga de esa doca.</div>'}
+function cards(){
+ const q=$('q').value.trim().toLowerCase();
+ const L=filtered().filter(p=>(F==='ALL'||p.s===F)&&(!O||p.ola===O)&&[p.id,p.hu,p.dock,p.pos,p.zone,p.user,p.truck].join(' ').toLowerCase().includes(q));
+ const done=P.filter(p=>found[p.id]).length;
+ $('count').textContent='Ves '+L.length+' de '+P.length+' piezas. Encontradas: '+done+'.';
+ $('cards').innerHTML=L.length?L.map(p=>'<article class="pz'+(found[p.id]?' ok':'')+'" style="border-color:'+olaC(p.ola)+'"><div class="band" style="background:'+olaC(p.ola)+';color:'+fg(p.ola)+'">OLA '+p.ola+'</div><div>'+tag(p.s)+'</div><div class="id">'+esc(p.id)+'</div>'+where(p)+'<dl>'+
+ [['Peso (TMS)',peso(p.w)],['Medidas (TMS)',p.dim?p.dim+' cm':'Sin dato'],['Tipo',p.vol?'Volumen':'Paquetería'],['Llegó en camión',p.truck],['Bajó por doca',p.dock],['La recibió',p.user],['Hora de ingreso',hm(p.in)],['Hace',dur(p.h)]].concat(p.s==='HU'?[['La puso en el HU',p.huUser]]:[]).map(x=>'<dt>'+x[0]+'</dt><dd>'+esc(x[1]||'—')+'</dd>').join('')+
+ '</dl><label class="found"><input type="checkbox" data-id="'+esc(p.id)+'"'+(found[p.id]?' checked':'')+'>Ya la encontré</label></article>').join(''):'<p>No hay piezas con esa búsqueda.</p>';
+ $('olas').innerHTML='<button type="button" data-o="" aria-pressed="'+!O+'">Todas las olas</button>'+OLAS.filter(o=>P.some(p=>p.ola===o[0])).map(o=>'<button type="button" data-o="'+o[0]+'" aria-pressed="'+(O===o[0])+'" style="background:'+o[1]+';color:'+fg(o[0])+';border-color:'+(O===o[0]?'#000':o[1])+'">'+o[0]+' ('+P.filter(p=>p.ola===o[0]).length+')</button>').join('');
+ $('filters').innerHTML=[['ALL','Todas'],['HU',NAMES.HU],['VEN','Atrasadas'],['PL','A tiempo']].map(f=>'<button type="button" data-f="'+f[0]+'" aria-pressed="'+(F===f[0])+'">'+f[1]+' ('+(f[0]==='ALL'?P.length:P.filter(p=>p.s===f[0]).length)+')</button>').join('');
+}
+const pd=s=>{const m=/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)(?::(\d+))?/.exec(s||'');return m?new Date(+m[3]<100?2000+ +m[3]:+m[3],m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0)).getTime():null};
+const local=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+const hm=t=>t?new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+const dur=h=>h==null?'—':Math.floor(h)+' h '+String(Math.floor(h%1*60)).padStart(2,'0')+' m';
+const table=(id,head,rows)=>$(id).innerHTML='<tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+head.length+'">Sin casos</td></tr>');
+const tag=s=>'<span class="dot '+s+'"></span>'+NAMES[s];
+function group(list,key){const g={};for(const p of list){const k=p[key]||'—';g[k]??={k,HU:0,VEN:0,PL:0,NT:0,n:0};g[k][p.s]++;g[k].n++}return Object.values(g).sort((a,b)=>(b.HU+b.VEN)-(a.HU+a.VEN)||b.n-a.n)}
+let P=[];
+function render(){
+ const corte=new Date($('corte').value).getTime(),lim=+$('lim').value;
+ P=M.pieces.map(p=>{const h=p.in?Math.max(0,(corte-p.in)/36e5):null;return{...p,h,ola:ola(p.zone||''),vol:isVol(p),s:!p.in?'NT':p.hu?'HU':h>=lim?'VEN':'PL'}});
+ const c=s=>P.filter(p=>p.s===s).length;
+ $('src').textContent=M.label+' · '+M.total.toLocaleString('es-AR')+' piezas en TMS';
+ $('kpis').innerHTML=[['Sin medir',P.length,''],[NAMES.HU,c('HU'),'HU'],[NAMES.VEN,c('VEN'),'VEN'],['Suelta, a tiempo (menos de '+lim+' h)',c('PL'),'PL']].concat(c('NT')?[[NAMES.NT,c('NT'),'NT']]:[]).map(k=>'<div class="kpi"><span>'+(k[2]?'<span class="dot '+k[2]+'"></span>':'')+k[0]+'</span><b>'+k[1]+'</b></div>').join('');
+ $('leg').innerHTML=['HU','VEN','PL'].map(tag).join(' &nbsp; ');
+ const D=group(P.filter(p=>p.in),'dock'),max=Math.max(1,...D.map(d=>d.n));
+ $('docks').innerHTML=D.map(d=>'<div class="row"><span>Doca '+esc(d.k)+'</span><div class="bar">'+['HU','VEN','PL'].filter(s=>d[s]).map(s=>'<i class="'+s+'" style="width:'+(d[s]/max*100)+'%" title="'+NAMES[s]+': '+d[s]+'"></i>').join('')+'</div><small>'+d.n+' sin medir de '+(M.docks[d.k]||0).toLocaleString('es-AR')+' bipeadas</small></div>').join('');
+ table('users',['#','Usuario','En HU','Vencidas','En plazo','Bipeadas','% desvío'],group(P.filter(p=>p.in),'user').map((u,i)=>[i+1,esc(u.k),u.HU,u.VEN,u.PL,(M.users[u.k]||0).toLocaleString('es-AR'),((u.HU+u.VEN)/(M.users[u.k]||1)*100).toFixed(2).replace('.',',')+' %']));
+ table('hus',['Usuario','Piezas','IDs'],group(P.filter(p=>p.s==='HU'),'huUser').map(u=>[esc(u.k),u.n,P.filter(p=>p.s==='HU'&&(p.huUser||'—')===u.k).map(p=>esc(p.id)).join(', ')]));
+ table('trucks',['Camión','Doca','En HU','Vencidas','En plazo'],group(P.filter(p=>p.in),'truck').map(t=>[esc(t.k),esc([...new Set(P.filter(p=>p.truck===t.k).map(p=>p.dock))].join(', ')),t.HU,t.VEN,t.PL]));
+ detail();cards();
+}
+const HEAD=['Pieza','Estado','Ola','Posición de armado','Doca','Camión','Recibió','Ingreso','Desde ingreso','HU','Ingresó al HU','Puso en HU'];
+const plain=p=>[p.id,NAMES[p.s],p.ola,lugarTxt(p),p.dock,p.truck,p.user,hm(p.in),dur(p.h),p.hu,hm(p.huAt),p.huUser];
+function filtered(){const o={HU:0,VEN:1,NT:2,PL:3};return [...P].sort((a,b)=>o[a.s]-o[b.s]||a.in-b.in)}
+function detail(){table('det',HEAD,filtered().map(p=>plain(p).map((v,i)=>i===1?tag(p.s):esc(v||'—'))))}
+const read=f=>new Promise((ok,no)=>Papa.parse(f,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.replace(/^\uFEFF/,'').trim(),complete:r=>ok(r.data),error:no}));
+async function load(){
+ const a=$('ftms').files[0],b=$('fpym').files[0];if(!a||!b){$('err').textContent=(a||b)?'Falta cargar el otro archivo. Se sigue mostrando el análisis anterior.':'';return}
+ const T=await read(a),S=await read(b);
+ if(!T[0]||!('Shipment ID'in T[0])||!('Inbound Date Included'in T[0])||!S[0]||!('ID del paquete'in S[0])){$('err').textContent='No reconozco las columnas. Revisá que el primero sea el export de TMS y el segundo el de piezas sin medir.';return}
+ $('err').textContent='';
+ const idx=new Map,users={},docks={};let last=0;
+ for(const r of T){idx.set(r['Shipment ID'].trim(),r);users[r['Inbound User ID']]=(users[r['Inbound User ID']]||0)+1;docks[r['Inbound Dock ID']]=(docks[r['Inbound Dock ID']]||0)+1;for(const k of['Inbound Date Included','Outbound Included Date'])last=Math.max(last,pd(r[k])||0)}
+ const ids=[...new Set(S.map(r=>(r['ID del paquete']||'').trim()).filter(Boolean))];
+ M={label:a.name,total:T.length,users,docks,pieces:ids.map(id=>{const r=idx.get(id)||{};return{id,dock:r['Inbound Dock ID'],truck:r['Truck ID'],user:r['Inbound User ID'],in:pd(r['Inbound Date Included']),hu:r['Outbound ID'],huAt:pd(r['Outbound Included Date']),huUser:r['Outbound Added By'],pos:r['Outbound Position'],w:r['Weight'],dim:r['Height']?[r['Height'],r['Length'],r['Width']].join(' × '):'',zone:r['Labeling Zone']}})};
+ $('corte').value=local(last+59999);render();
+}
+for(const p of M.pieces){p.in=pd(p.in);p.huAt=pd(p.huAt)}
+$('corte').value=M.cut;render();
+$('ftms').onchange=$('fpym').onchange=()=>load().catch(()=>$('err').textContent='No se pudo leer el archivo.');
+$('corte').onchange=$('lim').onchange=render;$('q').oninput=cards;
+$('now').onclick=()=>{$('corte').value=local(Date.now());render()};
+$('goan').onclick=()=>{$('analisis').open=true};
+$('rule').onchange=render;
+$('olas').onclick=e=>{const o=e.target.dataset.o;if(o!==undefined){O=o;cards()}};
+$('filters').onclick=e=>{const f=e.target.dataset.f;if(f){F=f;cards()}};
+$('cards').onchange=e=>{const id=e.target.dataset.id;if(!id)return;found[id]=e.target.checked;try{localStorage.setItem('pymFound',JSON.stringify(found))}catch{}cards()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText([HEAD,...filtered().map(plain)].map(r=>r.map(v=>v||'').join('\t')).join('\n'));$('copy').textContent='Copiado'}catch{$('copy').textContent='No se pudo copiar'}};
+</script></body></html>
